@@ -1,0 +1,12 @@
+# Local development data and credentials
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+uploads/
+node_modules/
+.wrangler/
+/public/_preview.html
+.DS_Store

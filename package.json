@@ -1,0 +1,21 @@
+{
+  "name": "madrasati-portal",
+  "version": "1.0.0",
+  "description": "منصة مدرستي الرقمية - بوابة الأساتذة والإدارة التربوية",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test-api.js test-pages-functions.mjs",
+    "deploy:preview": "wrangler pages deploy public --branch preview",
+    "deploy:production": "wrangler pages deploy public --branch main"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "keywords": ["school", "portal", "arabic", "rtl", "teachers", "education"],
+  "author": "Antigravity Team",
+  "license": "ISC"
+}

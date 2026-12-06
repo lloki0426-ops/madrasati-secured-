@@ -1,0 +1,17 @@
+-- SAFE REPLACEMENT for the supplied supabase_seed_fix.sql.
+-- Intentionally contains no GRANT ALL, no auth.users confirmation bypass,
+-- no role/status sourced from user metadata, and no production demo records.
+-- The schema trigger in supabase_schema.sql creates every new profile as
+-- role='teacher', status='pending'.
+--
+-- Bootstrap the first principal manually only after creating/verifying the
+-- correct auth user in Supabase Dashboard. Then run a one-time operator action
+-- with the verified UUID, not an email guessed from a sample file:
+--
+-- UPDATE public.profiles
+-- SET role = 'principal', status = 'active'
+-- WHERE id = '<VERIFIED_AUTH_USER_UUID>'::uuid;
+--
+-- Verify exactly one row was changed. Do not expose this SQL/RPC to the browser.
+-- Disable public signups if only the principal can invite teachers. Implement
+-- invitations and password resets with Supabase Auth from a trusted admin flow.
