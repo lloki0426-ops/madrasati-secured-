@@ -14,8 +14,9 @@
   <div class="shell">
     <header class="topbar">
       <a class="brand" href="/" aria-label="الصفحة الرئيسية">
-        <span class="brand-mark" aria-hidden="true">م</span>
-        <span><strong>مدرستي</strong><small>بوابة المؤسسة التربوية</small></span>
+        <span id="brand-mark" class="brand-mark" aria-hidden="true">م</span>
+        <img id="brand-logo" class="brand-logo" alt="" hidden>
+        <span><strong id="brand-title">مدرستي</strong><small id="brand-subtitle">بوابة المؤسسة التربوية</small></span>
       </a>
       <div id="user-menu" class="user-menu" hidden>
         <span id="user-name" class="user-name"></span>
@@ -61,6 +62,7 @@
             <button class="tab" data-tab="messages" type="button">لوحة المؤسسة</button>
             <button class="tab" data-tab="links" type="button">روابط مفيدة</button>
             <button id="teachers-tab" class="tab" data-tab="teachers" type="button" hidden>إدارة الحسابات</button>
+            <button id="institution-tab" class="tab" data-tab="institution" type="button" hidden>إعدادات المؤسسة</button>
           </nav>
           <section id="panel-documents" class="content-panel">
             <div class="section-heading"><div><h2>مكتبة الوثائق</h2><p>موارد يشاركها أعضاء المؤسسة.</p></div><button id="show-upload" class="button button-primary" type="button">＋ إضافة وثيقة</button></div>
@@ -79,10 +81,21 @@
             <div class="section-heading"><div><h2>إدارة حسابات الأساتذة</h2><p>الدعوات الجديدة تبقى معلّقة حتى تفعيلها.</p></div><button id="show-invite" class="button button-primary" type="button">＋ دعوة أستاذ</button></div>
             <div id="teachers-list" class="teacher-list"></div>
           </section>
+          <section id="panel-institution" class="content-panel" hidden>
+            <div class="section-heading"><div><h2>هوية المؤسسة</h2><p>غيّر الاسم والشعار اللذين يظهران لجميع أعضاء البوابة.</p></div></div>
+            <form id="branding-form" class="branding-settings form-stack">
+              <label>اسم المؤسسة<input name="name" required minlength="2" maxlength="160" autocomplete="organization"></label>
+              <label>شعار المؤسسة (PNG أو JPEG أو WebP، حتى 1MB)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <div class="branding-preview-wrap"><span class="branding-preview-label">معاينة الشعار الحالي</span><img id="branding-preview" class="branding-preview" alt="معاينة شعار المؤسسة" hidden><span id="branding-no-logo" class="branding-no-logo">لم يُضف شعار بعد</span></div>
+              <p class="dialog-help">اترك اختيار الملف فارغًا للاحتفاظ بالشعار الحالي. لا تُقبل ملفات SVG.</p>
+              <button class="button button-primary" type="submit">حفظ بيانات المؤسسة</button>
+              <div class="form-message" role="status" aria-live="polite"></div>
+            </form>
+          </section>
         </div>
       </section>
     </main>
-    <footer><span>مدرستي</span><span>بوابة تربوية خاصة بأعضاء المؤسسة</span></footer>
+    <footer><span id="footer-institution-name">مدرستي</span><span id="footer-subtitle">بوابة تربوية خاصة بأعضاء المؤسسة</span></footer>
   </div>
 
   <dialog id="upload-dialog" class="dialog-card"><form id="upload-form" class="form-stack"><div class="dialog-title"><div><span class="eyebrow">مكتبة المؤسسة</span><h2>إضافة وثيقة</h2></div><button class="icon-button" type="button" data-close="upload-dialog" aria-label="إغلاق">×</button></div><label>عنوان الوثيقة<input name="title" required minlength="2" maxlength="200"></label><label>التصنيف<select name="category" required><option value="">اختر التصنيف</option><option>جذاذات ودروس</option><option>فروض وامتحانات</option><option>مذكرات إدارية</option><option>استمارات ونماذج</option><option>كتب ومراجع</option></select></label><label>الوصف<textarea name="description" rows="3" maxlength="5000"></textarea></label><div class="form-two"><label>المادة<input name="subject" maxlength="100" placeholder="عام"></label><label>المستوى<input name="grade_level" maxlength="100" placeholder="الكل"></label></div><label>الملف (PDF أو Word أو Excel أو صورة، حتى 20MB)<input name="file" type="file" required accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/png,image/jpeg"></label><button class="button button-primary button-wide" type="submit">رفع ومشاركة الوثيقة</button><div class="form-message" role="status"></div></form></dialog>

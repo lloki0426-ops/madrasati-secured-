@@ -2,12 +2,15 @@
   'use strict';
   const BUCKET = 'school-documents';
   const MAX_FILE = 20 * 1024 * 1024;
+  const MAX_LOGO = 1024 * 1024;
+  const BRANDING_CACHE_KEY = 'madrasati-branding';
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
   let client;
   let profile;
   let user;
   let profileLoading = false;
+  let institutionBranding = { name: 'مدرستي', logoUrl: null };
 
   const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const formatDate = value => {
@@ -53,6 +56,7 @@
       return;
     }
     try {
+      loadInstitutionBranding();
       const response = await fetch('/api/config', { cache: 'no-store' });
       if (!response.ok) throw new Error('إعدادات Supabase غير مهيأة لهذا النشر.');
       const config = await response.json();
@@ -122,6 +126,7 @@
     $('#pending-notice').hidden = profile.status === 'active';
     $('#dashboard-content').hidden = profile.status !== 'active';
     $('#teachers-tab').hidden = profile.role !== 'principal';
+    $('#institution-tab').hidden = profile.role !== 'principal';
     $('#show-message').hidden = false;
     $('#show-link').hidden = false;
     $('#show-upload').hidden = false;
@@ -135,6 +140,40 @@
 
   async function loadDashboard() {
     await Promise.allSettled([loadDocuments(), loadLinks(), loadMessages(), loadStats()]);
+  }
+
+  function renderBranding(branding) {
+    institutionBranding = {
+      name: typeof branding?.name === 'string' && branding.name.trim() ? branding.name.trim() : 'مدرستي',
+      logoUrl: typeof branding?.logoUrl === 'string' && branding.logoUrl.startsWith('https://') ? branding.logoUrl : null
+    };
+    $('#brand-title').textContent = institutionBranding.name;
+    $('#brand-subtitle').textContent = 'بوابة المؤسسة التربوية';
+    $('#branding-form [name="name"]').value = institutionBranding.name;
+    $('#branding-preview').hidden = !institutionBranding.logoUrl;
+    $('#branding-no-logo').hidden = Boolean(institutionBranding.logoUrl);
+    if (institutionBranding.logoUrl) $('#branding-preview').src = institutionBranding.logoUrl;
+    $('#footer-institution-name').textContent = institutionBranding.name;
+    $('#footer-subtitle').textContent = `بوابة تربوية خاصة بأعضاء ${institutionBranding.name}`;
+    $('#brand-logo').hidden = !institutionBranding.logoUrl;
+    $('#brand-mark').hidden = Boolean(institutionBranding.logoUrl);
+    if (institutionBranding.logoUrl) $('#brand-logo').src = institutionBranding.logoUrl;
+    document.title = `${institutionBranding.name} — بوابة المؤسسة`;
+  }
+
+  async function loadInstitutionBranding() {
+    try {
+      const response = await fetch('/api/institution-branding', { cache: 'no-store' });
+      if (!response.ok) throw new Error('تعذر تحميل بيانات المؤسسة.');
+      const branding = await response.json();
+      renderBranding(branding);
+      localStorage.setItem(BRANDING_CACHE_KEY, JSON.stringify(institutionBranding));
+    } catch {
+      try {
+        const cached = JSON.parse(localStorage.getItem(BRANDING_CACHE_KEY) || 'null');
+        if (cached) renderBranding(cached);
+      } catch { /* Use built-in branding defaults. */ }
+    }
   }
 
   async function loadDocuments() {
@@ -319,6 +358,64 @@
   $('#show-message').addEventListener('click', () => { $('#message-form').reset(); formMessage($('#message-form'), ''); showDialog('message-dialog'); });
   $('#show-link').addEventListener('click', () => { $('#link-form').reset(); formMessage($('#link-form'), ''); showDialog('link-dialog'); });
   $('#show-invite').addEventListener('click', () => { $('#invite-form').reset(); formMessage($('#invite-form'), ''); showDialog('invite-dialog'); });
+  $('#branding-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('button[type="submit"]');
+    const logo = form.elements.logo.files[0];
+    formMessage(form, '');
+    if (logo && (logo.size > MAX_LOGO || !['image/png', 'image/jpeg', 'image/webp'].includes(logo.type))) {
+      formMessage(form, 'الشعار يجب أن يكون PNG أو JPEG أو WebP وألا يتجاوز 1MB.', true);
+      return;
+    }
+    if (logo) {
+      const signature = new Uint8Array(await logo.slice(0, 12).arrayBuffer());
+      const valid = logo.type === 'image/png'
+        ? [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => signature[index] === byte)
+        : logo.type === 'image/jpeg'
+          ? signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff
+          : String.fromCharCode(...signature.slice(0, 4)) === 'RIFF' && String.fromCharCode(...signature.slice(8, 12)) === 'WEBP';
+      if (!valid) {
+        formMessage(form, 'تعذر التحقق من صيغة الصورة. اختر ملف صورة صحيحًا.', true);
+        return;
+      }
+    }
+    submit.disabled = true;
+    submit.dataset.originalText = submit.textContent;
+    submit.textContent = 'جارٍ الحفظ…';
+    try {
+      const body = new FormData();
+      body.set('name', String(form.elements.name.value).trim());
+      if (logo) body.set('logo', logo, logo.name);
+      const { data: sessionData } = await client.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error('انتهت الجلسة. سجّل الدخول مجددًا.');
+      const response = await fetch('/api/admin/branding', {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+        body,
+        cache: 'no-store'
+      });
+      let result;
+      try { result = await response.json(); } catch { result = {}; }
+      if (!response.ok) throw new Error(result.error || 'تعذر حفظ إعدادات المؤسسة.');
+      const refresh = await fetch('/api/institution-branding', { cache: 'no-store' });
+      if (!refresh.ok) throw new Error('تم الحفظ، لكن تعذر تحديث المعاينة. أعد تحميل الصفحة.');
+      const branding = await refresh.json();
+      renderBranding(branding);
+      localStorage.setItem(BRANDING_CACHE_KEY, JSON.stringify(institutionBranding));
+      $('#branding-preview').hidden = !branding.logoUrl;
+      $('#branding-no-logo').hidden = Boolean(branding.logoUrl);
+      if (branding.logoUrl) $('#branding-preview').src = branding.logoUrl;
+      form.elements.logo.value = '';
+      formMessage(form, 'تم حفظ اسم المؤسسة وشعارها.');
+    } catch (error) {
+      formMessage(form, failText(error), true);
+    } finally {
+      submit.disabled = false;
+      submit.textContent = submit.dataset.originalText || 'حفظ بيانات المؤسسة';
+    }
+  });
   $$('[data-close]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.close)?.close()));
   $$('dialog').forEach(dialog => dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); }));
 

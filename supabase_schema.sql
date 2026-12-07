@@ -214,6 +214,26 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users
 FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
+-- Institution branding. The logo is public; metadata can be read before login.
+CREATE TABLE IF NOT EXISTS public.institution_settings (
+  id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  name TEXT NOT NULL DEFAULT 'مدرستي' CHECK (char_length(name) BETWEEN 2 AND 160),
+  logo_path TEXT CHECK (logo_path IS NULL OR logo_path = 'logo'),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO public.institution_settings (id, name) VALUES (1, 'مدرستي') ON CONFLICT (id) DO NOTHING;
+ALTER TABLE public.institution_settings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public can read institution branding" ON public.institution_settings;
+CREATE POLICY "Public can read institution branding"
+ON public.institution_settings FOR SELECT TO anon, authenticated USING (TRUE);
+REVOKE ALL ON TABLE public.institution_settings FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.institution_settings TO anon, authenticated;
+GRANT SELECT, UPDATE ON TABLE public.institution_settings TO service_role;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('institution-branding', 'institution-branding', TRUE, 1048576, ARRAY['image/png', 'image/jpeg', 'image/webp'])
+ON CONFLICT (id) DO NOTHING;
+
 -- Bootstrap the first principal with a reviewed, one-time operator action only.
 -- Never expose this UPDATE through a browser endpoint; target a verified auth.users UUID.
 -- UPDATE public.profiles SET role='principal', status='active' WHERE id='<VERIFIED-UUID>'::uuid;
