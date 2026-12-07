@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test-api.js test-pages-functions.mjs test-branding-function.mjs",
+    "test": "node --test test-api.js test-pages-functions.mjs test-branding-function.mjs test-profile-function.mjs",
     "deploy:preview": "wrangler pages deploy public --branch preview",
     "deploy:production": "wrangler pages deploy public --branch main"
   },

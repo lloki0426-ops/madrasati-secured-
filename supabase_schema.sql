@@ -154,7 +154,7 @@ USING (public.is_active_user() AND (user_id = (SELECT auth.uid()) OR public.is_p
 -- Remove overly broad existing client grants, then grant only required table operations.
 REVOKE ALL ON TABLE public.profiles, public.documents, public.links, public.messages FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.documents, public.links, public.messages TO authenticated;
-GRANT SELECT (id, name, role, status, subject, grade_level, avatar_url, created_at) ON TABLE public.profiles TO authenticated;
+GRANT SELECT (id, name, phone, role, status, subject, grade_level, avatar_url, created_at) ON TABLE public.profiles TO authenticated;
 GRANT INSERT (title, description, category, subject, grade_level, file_name, file_path, file_size, file_type, user_id), DELETE ON TABLE public.documents TO authenticated;
 GRANT INSERT (title, url, description, category, user_id), DELETE ON TABLE public.links TO authenticated;
 GRANT INSERT (title, content, type, is_pinned, user_id), DELETE ON TABLE public.messages TO authenticated;
@@ -232,7 +232,8 @@ GRANT SELECT, UPDATE ON TABLE public.institution_settings TO service_role;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('institution-branding', 'institution-branding', TRUE, 1048576, ARRAY['image/png', 'image/jpeg', 'image/webp'])
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET public = TRUE, file_size_limit = 1048576,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 -- Bootstrap the first principal with a reviewed, one-time operator action only.
 -- Never expose this UPDATE through a browser endpoint; target a verified auth.users UUID.

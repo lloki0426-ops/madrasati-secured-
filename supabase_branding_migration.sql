@@ -1,3 +1,5 @@
+-- DEPRECATED: use supabase_profile_branding_migration.sql for an existing project.
+-- This older branding-only migration does not update an existing bucket configuration.
 -- Branding settings for MADRASATI (review and test on staging before use).
 -- Safe for a project that already has the core MADRASATI schema; does not modify user records.
 
@@ -29,6 +31,7 @@ GRANT SELECT, UPDATE ON TABLE public.institution_settings TO service_role;
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('institution-branding', 'institution-branding', TRUE, 1048576,
         ARRAY['image/png', 'image/jpeg', 'image/webp'])
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET public = TRUE, file_size_limit = 1048576,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 COMMIT;

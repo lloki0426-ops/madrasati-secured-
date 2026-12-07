@@ -1,5 +1,9 @@
 const MAX_LOGO_BYTES = 1024 * 1024;
-const originAllowed = (origin, env) => new Set([env.APP_ORIGIN, ...(env.APP_ORIGINS || '').split(',').map(value => value.trim())].filter(Boolean)).has(origin);
+const originAllowed = (request, origin, env) => {
+  let requestOrigin = '';
+  try { requestOrigin = new URL(request.url).origin; } catch { /* Malformed request URL cannot establish a trusted origin. */ }
+  return Boolean(origin && (origin === requestOrigin || new Set([env.APP_ORIGIN, ...(env.APP_ORIGINS || '').split(',').map(value => value.trim())].filter(Boolean)).has(origin)));
+};
 
 const corsHeaders = origin => {
   const headers = {
@@ -17,7 +21,7 @@ function json(body, status, origin) {
 }
 
 async function verifyPrincipal(request, env, origin) {
-  if (!env.APP_ORIGIN || !origin || !originAllowed(origin, env)) {
+  if (!originAllowed(request, origin, env)) {
     return { response: json({ error: 'Origin not allowed.' }, 403, '') };
   }
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -92,7 +96,7 @@ function validImageSignature(bytes, type) {
 
 export async function onRequestOptions({ request, env }) {
   const origin = request.headers.get('Origin') || '';
-  if (!originAllowed(origin, env)) return new Response(null, { status: 403 });
+  if (!originAllowed(request, origin, env)) return new Response(null, { status: 403 });
   return new Response(null, { status: 204, headers: corsHeaders(origin) });
 }
 

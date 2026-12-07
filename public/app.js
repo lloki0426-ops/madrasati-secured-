@@ -103,7 +103,7 @@
     if (!user || profileLoading) return;
     profileLoading = true;
     try {
-      const { data, error } = await client.from('profiles').select('id,name,role,status,subject,grade_level,avatar_url').eq('id', user.id).maybeSingle();
+      const { data, error } = await client.from('profiles').select('id,name,role,status,subject,grade_level,avatar_url,phone').eq('id', user.id).maybeSingle();
       if (error) throw error;
       if (!data) throw new Error('تعذر العثور على ملف الحساب. راجع إعداد trigger إنشاء الملف الشخصي في مخطط Supabase.');
       profile = data;
@@ -121,6 +121,11 @@
     $('#app-screen').hidden = false;
     $('#user-menu').hidden = false;
     $('#user-name').textContent = profile.name || email();
+    $('#profile-form [name="name"]').value = profile.name || '';
+    $('#profile-form [name="email"]').value = user?.email || '';
+    $('#profile-form [name="phone"]').value = profile.phone || '';
+    $('#profile-form [name="subject"]').value = profile.subject || '';
+    $('#profile-form [name="grade_level"]').value = profile.grade_level || '';
     $('#greeting-name').textContent = (profile.name || '').split(/\s+/)[0] || 'بك';
     $('#role-badge').textContent = profile.role === 'principal' ? 'مدير المؤسسة' : 'أستاذ';
     $('#pending-notice').hidden = profile.status === 'active';
@@ -331,6 +336,51 @@
       await loadProfile();
     } catch (error) { message(failText(error), true); }
     finally { setBusy(form, false); }
+  });
+
+  $('#show-profile').addEventListener('click', () => {
+    if (!profile) return;
+    formMessage($('#profile-form'), '');
+    showDialog('profile-dialog');
+  });
+
+  $('#profile-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('button[type="submit"]');
+    formMessage(form, '');
+    submit.disabled = true;
+    submit.dataset.originalText = submit.textContent;
+    submit.textContent = 'جارٍ الحفظ…';
+    try {
+      const { data: sessionData, error: sessionError } = await client.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error('انتهت الجلسة. سجّل الدخول مجددًا.');
+      const response = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: String(form.elements.name.value).trim(),
+          phone: String(form.elements.phone.value).trim(),
+          subject: String(form.elements.subject.value).trim(),
+          grade_level: String(form.elements.grade_level.value).trim()
+        }),
+        cache: 'no-store'
+      });
+      let result;
+      try { result = await response.json(); } catch { result = {}; }
+      if (!response.ok) throw new Error(result.error || 'تعذر حفظ الملف الشخصي.');
+      profile = { ...profile, ...result.profile };
+      renderApp();
+      formMessage(form, 'تم حفظ الملف الشخصي.');
+      setTimeout(() => $('#profile-dialog').close(), 700);
+    } catch (error) {
+      formMessage(form, failText(error), true);
+    } finally {
+      submit.disabled = false;
+      submit.textContent = submit.dataset.originalText || 'حفظ الملف الشخصي';
+    }
   });
 
   $('#sign-out').addEventListener('click', async () => { await client.auth.signOut(); user = null; profile = null; renderAuth(); });
